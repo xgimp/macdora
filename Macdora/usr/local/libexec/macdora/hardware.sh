@@ -55,6 +55,11 @@ install_audio() {
     install_module macbook12-audio-driver 0.1 snd_hda_codec_cs420x
     systemctl enable dkms.service
     dracut --force --gzip --kver "$kernel"
+
+    local mixer_config=51-macbook-cs4208-softvol.conf
+    local mixer_destination="/etc/wireplumber/wireplumber.conf.d/$mixer_config"
+    install -D -m 0644 "$source_dir/$mixer_config" "$mixer_destination"
+    restorecon "$mixer_destination"
 }
 
 install_camera() {
