@@ -17,10 +17,6 @@ The output goes to `output/Macdora-45-x86_64.iso` with a SHA-256 checksum. KIWI 
 
 Run `./build.sh --prepare-only` to fetch the pinned Fedora description and check that all Macdora patches apply without building an ISO.
 
-## Build on GitHub Actions
-
-Run **Build Macdora ISO** from the Actions tab. The job builds in a Fedora container on a Linux VM and uploads the ISO and SHA-256 file as an artifact.
-
 ## Update Fedora's build description
 
 `upstream-revision.txt` pins a commit from the [Fedora KIWI descriptions repository](https://forge.fedoraproject.org/releng/kiwi-descriptions). The builder applies the patches in `patches/` and copies in the Macdora profile and overlay. When changing the pinned commit, run `./build.sh --prepare-only` and review any patch conflicts before building. A pinned description does not freeze package versions in Fedora's repositories.
