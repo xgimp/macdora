@@ -1,0 +1,15 @@
+diff --git a/grub-x86.cfg.iso-template b/grub-x86.cfg.iso-template
+index 9b779bd7592ade1a3b067d828102423e5ff7399d..63b83f3153220f8db33e9a89b54b6cc39bda1bea 100644
+--- a/grub-x86.cfg.iso-template
++++ b/grub-x86.cfg.iso-template
+@@ -40,6 +40,10 @@ menuentry "Test this media & start ${title}" --class fedora --class gnu-linux --
+ 	linux ($$root)${bootpath}/${kernel_file} ${boot_options} rd.live.check
+ 	initrd ($$root)${bootpath}/${initrd_file}
+ }
++menuentry "Test this media & start ${title} (Load into RAM)" --class fedora --class gnu-linux --class gnu --class os {
++	linux ($$root)${bootpath}/${kernel_file} ${boot_options} rd.live.check rd.live.ram=1
++	initrd ($$root)${bootpath}/${initrd_file}
++}
+ submenu "Troubleshooting -->" {
+ 	menuentry "Start ${title} in basic graphics mode" --class fedora --class gnu-linux --class gnu --class os {
+ 		linux ($$root)${bootpath}/${kernel_file} ${boot_options} $${basicgfx}

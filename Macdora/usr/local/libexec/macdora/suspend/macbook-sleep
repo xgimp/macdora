@@ -1,0 +1,32 @@
+#!/bin/sh
+set -eu
+
+camera_marker=/run/macbook-sleep-camera/reload-facetimehd
+
+fail() {
+    printf '%s\n' "$*" >&2
+    exit 1
+}
+
+[ "$(id -u)" -eq 0 ] || fail "Run this script with sudo."
+
+case "${1:-}" in
+    --before-suspend)
+        grep -Eq '(^|[[:space:]])pcie_port_pm=off([[:space:]]|$)' /proc/cmdline ||
+            fail "Missing pcie_port_pm=off. Reboot first."
+        if [ -d /sys/module/facetimehd ]; then
+            : > "$camera_marker"
+            modprobe -r facetimehd ||
+                fail "Could not unload the camera driver. Close any apps using the camera."
+        fi
+        exit 0
+        ;;
+    --after-suspend)
+        if [ -f "$camera_marker" ]; then
+            modprobe facetimehd
+            rm -f "$camera_marker"
+        fi
+        exit 0
+        ;;
+    *) fail "Expected --before-suspend or --after-suspend." ;;
+esac

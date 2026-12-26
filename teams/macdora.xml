@@ -1,0 +1,20 @@
+<image>
+	<profiles>
+		<profile name="Macdora" description="Moje upravena Fedora Workstation Live">
+			<requires profile="Workstation-Live"/>
+		</profile>
+	</profiles>
+
+    <preferences profiles="Macdora">
+        <locale>cs_CZ</locale>
+        <!-- KIWI validates this before config.sh generates the Macintosh map. -->
+        <keytable>cz</keytable>
+        <timezone>Europe/Prague</timezone>
+    </preferences>
+
+
+    <packages type="iso" profiles="Macdora">
+        <package name="zenity"/>
+        <package name="libnotify"/>
+    </packages>
+</image>

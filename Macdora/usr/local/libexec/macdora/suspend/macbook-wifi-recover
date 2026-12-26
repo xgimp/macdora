@@ -1,0 +1,183 @@
+#!/usr/bin/python3
+import fcntl
+import re
+import subprocess
+import sys
+import time
+from collections import deque
+from pathlib import Path
+
+PCI_SLOT = "0000:02:00.0"
+DEVICE = Path("/sys/bus/pci/devices") / PCI_SLOT
+DRIVER = Path("/sys/bus/pci/drivers/brcmfmac")
+FAILURE = re.compile(
+    r"^ieee80211 phy[0-9]+: brcmf_msgbuf_(?:"
+    r"query_dcmd: Timeout on response for query command|"
+    r"tx_ioctl: Failed to reserve space in commonring)"
+    r"|^brcmfmac 0000:02:00\.0: brcmf_pcie_pm_enter_D3: Timeout"
+)
+
+
+def detach():
+    driver = DEVICE / "driver"
+    if driver.is_symlink():
+        if driver.resolve() != DRIVER.resolve():
+            raise RuntimeError(f"Unexpected driver at {PCI_SLOT}")
+        (DRIVER / "unbind").write_text(f"{PCI_SLOT}\n")
+
+
+def attach():
+    driver = DEVICE / "driver"
+    try:
+        if not driver.is_symlink():
+            (DRIVER / "bind").write_text(f"{PCI_SLOT}\n")
+    except OSError as error:
+        if not driver.is_symlink():
+            print(f"Driver bind at {PCI_SLOT} failed: {error}", flush=True)
+            return False
+
+    for _ in range(12):
+        if driver.is_symlink() and driver.resolve() != DRIVER.resolve():
+            raise RuntimeError(f"Unexpected driver at {PCI_SLOT}")
+        interfaces = [entry.name for entry in (DEVICE / "net").glob("*")]
+        if interfaces:
+            print(f"Broadcom PCI device rebound. Interfaces: {', '.join(interfaces)}", flush=True)
+            return True
+        time.sleep(1)
+    print("The Broadcom driver did not create a Wi-Fi interface.", flush=True)
+    return False
+
+
+def wifi_bus_rescan():
+    endpoint = DEVICE.resolve(strict=True)
+    bridge = endpoint.parent
+    endpoints = sorted(path.name for path in bridge.glob("????:??:??.?"))
+    if bridge.name != "0000:00:1d.0" or endpoints != [PCI_SLOT]:
+        raise RuntimeError("The Wi-Fi PCIe branch is no longer isolated")
+    return bridge / "pci_bus" / "0000:02" / "rescan"
+
+
+def rebind():
+    with Path("/run/macbook-wifi-recover.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if ((DEVICE / "vendor").read_text().strip(),
+                (DEVICE / "device").read_text().strip()) != ("0x14e4", "0x43a3"):
+            raise RuntimeError(f"Unexpected PCI device at {PCI_SLOT}")
+
+        detach()
+        if attach():
+            return
+
+        rescan = wifi_bus_rescan()
+        detach()
+        try:
+            print(f"Resetting the isolated Wi-Fi PCIe branch at {PCI_SLOT}.", flush=True)
+            (DEVICE / "reset").write_text("1\n")
+        except OSError as error:
+            print(f"PCIe reset failed: {error}", flush=True)
+        else:
+            if attach():
+                return
+
+        if not rescan.is_file():
+            raise RuntimeError("The Wi-Fi PCI bus does not expose a rescan control")
+        detach()
+        print("Removing and rescanning the Wi-Fi PCIe endpoint.", flush=True)
+        (DEVICE / "remove").write_text("1\n")
+        rescan.write_text("1\n")
+        for _ in range(5):
+            if DEVICE.exists():
+                break
+            time.sleep(1)
+        if not DEVICE.exists() or not attach():
+            raise RuntimeError("The Wi-Fi adapter did not recover after PCIe rescan")
+
+
+SLEEP_STATE = Path("/run/macbook-suspend-wifi/d3cold")
+D3COLD_PATHS = (DEVICE / "d3cold_allowed", Path("/sys/bus/pci/devices/0000:00:1d.0/d3cold_allowed"))
+
+
+def before_suspend():
+    if not (DEVICE / "driver").is_symlink():
+        return
+    wifi_bus_rescan()
+    previous = [path.read_text().strip() for path in D3COLD_PATHS]
+    SLEEP_STATE.write_text("\n".join(previous) + "\n")
+    for path in D3COLD_PATHS:
+        path.write_text("0\n")
+    detach()
+    print("Broadcom driver detached before suspend.", flush=True)
+
+
+def after_suspend():
+    if not SLEEP_STATE.is_file():
+        return
+    previous = SLEEP_STATE.read_text().splitlines()
+    try:
+        if not attach():
+            rebind()
+    finally:
+        for path, state in zip(D3COLD_PATHS, previous, strict=True):
+            if path.exists():
+                path.write_text(state + "\n")
+        SLEEP_STATE.unlink()
+
+
+def recover():
+    for _ in range(20):
+        state = subprocess.check_output(
+            ["/usr/bin/systemctl", "show", "--property=ActiveState", "--value", "sleep.target"],
+            text=True, timeout=5,
+        ).strip()
+        if state in ("inactive", "failed"):
+            break
+        time.sleep(1)
+    else:
+        print("Skipping Wi-Fi recovery while a sleep operation is active.", flush=True)
+        return
+
+    result = subprocess.run([
+        "/usr/bin/systemd-inhibit", "--what=sleep", "--mode=block",
+        "--who=macbook-wifi-recover", "--why=Reinitializing the internal Wi-Fi adapter",
+        "/usr/bin/python3", __file__, "--rebind",
+    ], check=False)
+    if result.returncode:
+        print(f"Wi-Fi recovery failed with exit status {result.returncode}.", flush=True)
+
+
+def watch():
+    failures = deque(maxlen=3)
+    next_attempt = 0.0
+    print(f"Watching for Broadcom firmware timeouts on {PCI_SLOT}.", flush=True)
+    with subprocess.Popen(
+        ["/usr/bin/journalctl", "--dmesg", "--boot", "--follow", "--lines=0",
+         "--no-pager", "--output=cat"],
+        stdout=subprocess.PIPE, text=True, errors="replace",
+    ) as journal:
+        for line in journal.stdout:
+            now = time.monotonic()
+            if now < next_attempt or not FAILURE.search(line):
+                continue
+            failures.append(now)
+            if len(failures) == 3 and now - failures[0] <= 20:
+                print("Three Broadcom driver failures within 20 seconds. Recovering Wi-Fi.", flush=True)
+                try:
+                    recover()
+                except (OSError, subprocess.SubprocessError) as error:
+                    print(f"Wi-Fi recovery failed: {error}", flush=True)
+                failures.clear()
+                next_attempt = time.monotonic() + 120
+    raise RuntimeError("Kernel journal stream ended")
+
+
+if __name__ == "__main__":
+    commands = {
+        ("--rebind",): rebind,
+        ("--before-suspend",): before_suspend,
+        ("--after-suspend",): after_suspend,
+        (): watch,
+    }
+    try:
+        commands[tuple(sys.argv[1:])]()
+    except (OSError, RuntimeError) as error:
+        sys.exit(f"Wi-Fi recovery failed: {error}")

@@ -1,0 +1,12 @@
+[Unit]
+Description=Install MacBook drivers and configure the first local administrator
+After=NetworkManager.service
+ConditionKernelCommandLine=!rd.live.image
+ConditionPathExists=!/var/lib/macdora/complete
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+StateDirectory=macdora
+ExecStart=/usr/bin/bash /usr/local/libexec/macdora/first-login.sh
+TimeoutStartSec=1h

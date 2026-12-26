@@ -1,0 +1,14 @@
+[Unit]
+Description=Recover the internal Broadcom Wi-Fi on MacBook10,1
+After=systemd-journald.service NetworkManager.service
+ConditionPathExists=/sys/bus/pci/devices/0000:02:00.0/vendor
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /usr/local/libexec/macbook-wifi-recover
+Restart=on-failure
+RestartSec=5s
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

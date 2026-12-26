@@ -1,0 +1,12 @@
+[Unit]
+Description=Wait for the first Macdora desktop session
+ConditionKernelCommandLine=!rd.live.image
+ConditionPathExists=!/var/lib/macdora/complete
+
+[Timer]
+OnBootSec=45s
+OnUnitInactiveSec=60s
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target
