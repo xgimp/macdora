@@ -52,14 +52,12 @@ if "$prepare_only"; then
     exit 0
 fi
 
-(
-    cd -- "$description"
-    ./kiwi-build --kiwi-file=Fedora.kiwi --image-profile=Macdora \
-        --image-type=iso --output-dir="$build_dir/result"
-)
+result_dir="$build_dir/result-build"
+kiwi-ng --kiwi-file=Fedora.kiwi --profile=Macdora --type=iso system build \
+    --description="$description" --target-dir="$result_dir"
 
 shopt -s nullglob
-images=("$build_dir/result-build/"*.iso)
+images=("$result_dir/"*.iso)
 if (( ${#images[@]} != 1 )); then
     echo 'Expected one ISO in the KIWI result directory.' >&2
     exit 1
