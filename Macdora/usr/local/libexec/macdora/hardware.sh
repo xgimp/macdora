@@ -32,6 +32,34 @@ install_module() {
     printf 'Module %s\n' "$module_path"
 }
 
+install_software_volume() {
+    local codec card_number= card_path bus_path device_name
+    local mixer_config=51-macbook-cs4208-softvol.conf
+    local mixer_destination="/etc/wireplumber/wireplumber.conf.d/$mixer_config"
+
+    for codec in /sys/bus/hdaudio/devices/hdaudioC*D*; do
+        [[ -r $codec/vendor_id && $(< "$codec/vendor_id") == 0x10134208 ]] || continue
+        [[ ${codec##*/} =~ ^hdaudioC([0-9]+)D[0-9]+$ ]] || continue
+        if [[ -n $card_number && $card_number != "${BASH_REMATCH[1]}" ]]; then
+            fail 'Found more than one ALSA card with a Cirrus CS4208 codec.'
+        fi
+        card_number=${BASH_REMATCH[1]}
+    done
+    [[ -n $card_number ]] || fail 'The Cirrus CS4208 codec was not detected. Restart and retry audio setup.'
+
+    card_path="/sys/class/sound/card$card_number"
+    bus_path=$(udevadm info --query=property --property=ID_PATH --value --path="$card_path") &&
+        [[ $bus_path =~ ^pci-[[:xdigit:]]{4}:[[:xdigit:]]{2}:[[:xdigit:]]{2}\.[0-7]$ ]] ||
+        fail "Could not determine the PCI path of the Cirrus CS4208 card at $card_path."
+
+    # WirePlumber replaces the colons in the PCI path with underscores.
+    device_name="alsa_card.${bus_path//:/_}"
+    sed "s/@DEVICE_NAME@/$device_name/" "$source_dir/$mixer_config.in" > "$work/$mixer_config"
+    install -D -m 0644 "$work/$mixer_config" "$mixer_destination"
+    restorecon "$mixer_destination"
+    printf 'Enabled software volume control for %s\n' "$device_name"
+}
+
 install_audio() {
     dnf -y install dkms gcc make "kernel-devel-$kernel" elfutils-libelf-devel \
         git patch xz tar gzip dracut
@@ -55,11 +83,7 @@ install_audio() {
     install_module macbook12-audio-driver 0.1 snd_hda_codec_cs420x
     systemctl enable dkms.service
     dracut --force --gzip --kver "$kernel"
-
-    local mixer_config=51-macbook-cs4208-softvol.conf
-    local mixer_destination="/etc/wireplumber/wireplumber.conf.d/$mixer_config"
-    install -D -m 0644 "$source_dir/$mixer_config" "$mixer_destination"
-    restorecon "$mixer_destination"
+    install_software_volume
 }
 
 install_camera() {
