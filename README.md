@@ -1,6 +1,8 @@
 # Macdora
 
-Macdora builds a Fedora Workstation 45 Live ISO for the 2017 12-inch MacBook (MacBook10,1). The image uses Anaconda WebUI, offers a media check with load-to-RAM in GRUB and defaults to Czech Macintosh QWERTZ.
+Macdora builds a Fedora Workstation 45 Live ISO for the 2017 12-inch MacBook (MacBook10,1). The image uses Anaconda WebUI and offers a media check with load-to-RAM in GRUB.
+
+To use the optional **Czech (QWERTZ, Macintosh)** layout, choose **Change system keyboard layout** in the installer, then add it under **Keyboard → Input Sources** in GNOME Settings. The layout is also available in GNOME Settings after installation.
 
 After Fedora is installed, Macdora Setup updates the system and configures audio, the FaceTime HD camera, suspend, Wi-Fi recovery and RPM Fusion multimedia. The setup runs after signing in on the installed MacBook and requires internet access. It downloads the camera firmware directly from Apple and verifies it before installation.
 

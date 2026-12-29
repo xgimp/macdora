@@ -11,21 +11,16 @@ index dda43e5f8a99f58174adaf7ede5f049bebd2ea48..1526ff99a0fd5242ec5119ee75d1d9b7
  		<package name="filesystem"/>
  	</packages>
 diff --git a/config.sh b/config.sh
-index c342f4be9c7f619b9fd9dd7fa38bc467fec4b775..e78eb8ab439070f3b2f70a2fbf9ab3319960122c 100755
+index c342f4be9c7f619b9fd9dd7fa38bc467fec4b775..78b25fa55966a291074a305bd10be2458a2fa714 100755
 --- a/config.sh
 +++ b/config.sh
-@@ -540,4 +540,61 @@ if [[ "$kiwi_profiles" == *"FEX"* ]]; then
+@@ -540,4 +540,46 @@ if [[ "$kiwi_profiles" == *"FEX"* ]]; then
  	rm /usr/bin/rm
  fi
  
 +if [[ "$kiwi_profiles" == *"Macdora"* ]]; then
-+	echo "Configure the Czech Macintosh QWERTZ keyboard"
-+
 +	# Enable setup in the installed image. The units skip Live boots.
 +	systemctl --root=/ enable macdora-setup.timer
-+
-+	# Compile the GNOME defaults copied from the Macdora profile overlay.
-+	glib-compile-schemas /usr/share/glib-2.0/schemas
 +
 +	# Derive the console map from Fedora's Czech Macintosh QWERTY map.
 +	# Linux console keycodes 21 and 44 are the physical Y and Z keys.
@@ -63,16 +58,6 @@ index c342f4be9c7f619b9fd9dd7fa38bc467fec4b775..e78eb8ab439070f3b2f70a2fbf9ab331
 +		{ print }
 +		END { if (!found_y || !found_z) exit 1 }
 +	' | gzip -n > "$console_map"
-+	loadkeys --unicode --tkeymap=4 "$console_map" >/dev/null
-+
-+	# Set the console map and system XKB variant, preserving other settings.
-+	sed -i -E '/^(KEYMAP|XKBLAYOUT|XKBMODEL|XKBVARIANT)=/d' /etc/vconsole.conf
-+	cat >> /etc/vconsole.conf <<'EOF'
-+KEYMAP=cz-qwertz-mac
-+XKBLAYOUT=cz
-+XKBMODEL=pc105
-+XKBVARIANT=qwertz-mac
-+EOF
 +fi
 +
  exit 0
