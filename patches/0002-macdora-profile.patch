@@ -11,53 +11,16 @@ index dda43e5f8a99f58174adaf7ede5f049bebd2ea48..1526ff99a0fd5242ec5119ee75d1d9b7
  		<package name="filesystem"/>
  	</packages>
 diff --git a/config.sh b/config.sh
-index c342f4be9c7f619b9fd9dd7fa38bc467fec4b775..78b25fa55966a291074a305bd10be2458a2fa714 100755
+index c342f4be9c7f619b9fd9dd7fa38bc467fec4b775..7b7931951d2ffa7a65da6fedc2af6d53e6117957 100755
 --- a/config.sh
 +++ b/config.sh
-@@ -540,4 +540,46 @@ if [[ "$kiwi_profiles" == *"FEX"* ]]; then
+@@ -540,4 +540,9 @@ if [[ "$kiwi_profiles" == *"FEX"* ]]; then
  	rm /usr/bin/rm
  fi
  
 +if [[ "$kiwi_profiles" == *"Macdora"* ]]; then
 +	# Enable setup in the installed image. The units skip Live boots.
 +	systemctl --root=/ enable macdora-setup.timer
-+
-+	# Derive the console map from Fedora's Czech Macintosh QWERTY map.
-+	# Linux console keycodes 21 and 44 are the physical Y and Z keys.
-+	keymap_dir=/usr/lib/kbd/keymaps/xkb
-+	source_map="$keymap_dir/cz-qwerty-mac.map.gz"
-+	console_map="$keymap_dir/cz-qwertz-mac.map.gz"
-+
-+	gzip -dc "$source_map" | awk '
-+		function replace_letter(old, new, old_lower, old_upper, new_lower, new_upper,
-+		                        token, i, replacement) {
-+			replacement[old_lower] = new_lower
-+			replacement[old_upper] = new_upper
-+			replacement["Control_" old] = "Control_" new
-+			replacement["Meta_" old] = "Meta_" new
-+			replacement["Meta_" toupper(old)] = "Meta_" toupper(new)
-+			replacement["Meta_Control_" old] = "Meta_Control_" new
-+
-+			# The first three fields are "keycode N =".
-+			for (i = 4; i <= NF; i++) {
-+				token = $i
-+				if (token in replacement)
-+					$i = replacement[token]
-+			}
-+		}
-+
-+		$1 == "keycode" && $2 == 21 {
-+			replace_letter("y", "z", "+U+0079", "+U+0059", "+U+007a", "+U+005a")
-+			found_y = 1
-+		}
-+		$1 == "keycode" && $2 == 44 {
-+			replace_letter("z", "y", "+U+007a", "+U+005a", "+U+0079", "+U+0059")
-+			found_z = 1
-+		}
-+
-+		{ print }
-+		END { if (!found_y || !found_z) exit 1 }
-+	' | gzip -n > "$console_map"
 +fi
 +
  exit 0
